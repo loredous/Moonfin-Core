@@ -1,0 +1,33 @@
+# Moonfin custom builds
+
+This branch only holds the CI for a personal build of [Moonfin](https://github.com/Moonfin-Client/Moonfin-Core). The code lives on other branches:
+
+| Branch | What it is |
+|---|---|
+| `fork-ci` (default) | This README and `.github/workflows/build-custom.yml` |
+| `custom` | My changes, as commits on top of upstream `main` |
+
+Every six hours the workflow checks for a new official release. When there is one, it cherry-picks the commits on `custom` that upstream `main` doesn't have onto the release tag, builds a signed Android APK and publishes it here as `custom-<version>`. If the commits don't apply, it opens an issue and stops.
+
+Run it by hand from the Actions tab: leave the tag empty for the latest release, or tick **force** to rebuild one that's already published.
+
+## Keeping the patches current
+
+```bash
+git fetch upstream
+git switch custom
+git rebase upstream/main      # fix any conflicts
+git push --force-with-lease origin custom
+```
+
+## Setup
+
+Secrets (Settings → Secrets and variables → Actions):
+
+- `ANDROID_KEYSTORE_BASE64`: the keystore, base64-encoded
+- `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`
+- `ANDROID_KEYSTORE_TYPE` (optional, e.g. `PKCS12`)
+
+Keep the keystore backed up. Every build has to be signed with the same key, or Android won't install it as an update.
+
+Optional variables: `PATCH_BRANCH` (default `custom`) and `APP_ID_SUFFIX` (default `.custom`, appended to `org.moonfin.androidtv` so the build installs next to the official app).

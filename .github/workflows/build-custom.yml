@@ -1,0 +1,206 @@
+name: Build custom release
+
+# Watches the official Moonfin repo for new releases. For each one it applies
+# the commits on this fork's patch branch on top of the release tag, builds a
+# signed Android APK, and publishes it as a release here.
+#
+# This branch (fork-ci) holds nothing but this workflow and should be the
+# fork's default branch: scheduled workflows only run from the default branch,
+# and keeping upstream's own workflows off it stops their schedules (stale
+# issues and so on) from running in the fork.
+#
+# The release is created with GITHUB_TOKEN, and events caused by that token
+# don't start other workflows. So upstream's release-triggered workflows
+# (AUR, F-Droid, winget, web bundle), which are part of the code being built,
+# never fire for these releases. The tag is named custom-<version>, which
+# also keeps it clear of build.yml's release tag pattern.
+
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Upstream tag to build (empty means the latest official release)
+        required: false
+        default: ''
+      force:
+        description: Rebuild even if a custom release for this tag already exists
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: build-custom
+  cancel-in-progress: false
+
+env:
+  UPSTREAM_REPO: Moonfin-Client/Moonfin-Core
+  # Branch of this fork holding your changes as commits on top of upstream main.
+  PATCH_BRANCH: ${{ vars.PATCH_BRANCH || 'custom' }}
+  # Appended to the Android application id, so the build installs next to the
+  # official app instead of clashing with its signature. Set the repo variable
+  # APP_ID_SUFFIX to change it.
+  APP_ID_SUFFIX: ${{ vars.APP_ID_SUFFIX || '.custom' }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.find.outputs.tag }}
+      build: ${{ steps.find.outputs.build }}
+    steps:
+      - id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.tag }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          tag="$INPUT_TAG"
+          if [ -z "$tag" ]; then
+            # The latest release, which leaves out drafts and pre-releases.
+            tag=$(gh api "repos/$UPSTREAM_REPO/releases/latest" --jq .tag_name)
+          fi
+          if [ -z "$tag" ]; then
+            echo "::error::Couldn't find the latest upstream release"
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+          if gh release view "custom-$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            if [ "$FORCE" = "true" ]; then
+              echo "Rebuilding custom-$tag"
+              echo "build=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "custom-$tag already exists, nothing to do"
+              echo "build=false" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "New upstream release $tag"
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  android:
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
+    steps:
+      - name: Check out the patch branch
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ env.PATCH_BRANCH }}
+          fetch-depth: 0
+
+      - name: Apply the patches to the release tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git remote add upstream "https://github.com/$UPSTREAM_REPO.git"
+          git fetch --no-tags upstream main "refs/tags/$TAG:refs/tags/$TAG"
+
+          # Your commits are whatever the patch branch has that upstream main
+          # doesn't. Anything upstream has since merged drops out on its own.
+          patches=$(git rev-list --reverse --no-merges upstream/main..HEAD)
+          echo "Patches:"
+          git log --oneline --no-decorate upstream/main..HEAD
+
+          patch_head=$(git rev-parse HEAD)
+          git checkout -q -B build "refs/tags/$TAG"
+          if [ -n "$patches" ] && ! git cherry-pick --empty=drop $patches; then
+            conflicts=$(git diff --name-only --diff-filter=U)
+            git cherry-pick --abort
+            title="Patches don't apply to $TAG"
+            body=$(printf 'The commits on `%s` (%s) conflict with upstream release `%s`.\n\nConflicting files:\n```\n%s\n```\n\nRebase `%s` onto `%s`, resolve the conflicts, push it, then run this workflow again.\n\n%s' \
+              "$PATCH_BRANCH" "$patch_head" "$TAG" "$conflicts" "$PATCH_BRANCH" "$TAG" \
+              "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID")
+            if [ -z "$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number --jq '.[0].number')" ]; then
+              gh issue create -R "$GITHUB_REPOSITORY" --title "$title" --body "$body"
+            fi
+            echo "::error::$title"
+            exit 1
+          fi
+
+          {
+            echo "PATCH_HEAD=$patch_head"
+            echo "FLUTTER_VERSION=$(sed -n "s/^  FLUTTER_VERSION: '\(.*\)'$/\1/p" .github/workflows/build.yml)"
+            echo "APP_VERSION=$(sed -n 's/^version:[[:space:]]*\([^+]*\).*/\1/p' pubspec.yaml)"
+          } >> "$GITHUB_ENV"
+          git log --oneline --no-decorate "refs/tags/$TAG..HEAD" > /tmp/applied.txt
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Set up signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_TYPE: ${{ secrets.ANDROID_KEYSTORE_TYPE }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          # Every runner has a different debug key, and Android won't install
+          # an update signed with another key, so an unsigned build is useless
+          # as an update. Fail instead of publishing one.
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "::error::Add the ANDROID_KEYSTORE_BASE64, ANDROID_STORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD secrets"
+            exit 1
+          fi
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/release.keystore
+          cat > android/keystore.properties <<EOF
+          storeFile=../release.keystore
+          storeType=$STORE_TYPE
+          storePassword=$STORE_PASSWORD
+          keyAlias=$KEY_ALIAS
+          keyPassword=$KEY_PASSWORD
+          EOF
+
+      - name: Limit Gradle memory
+        run: |
+          mkdir -p ~/.gradle
+          cat >> ~/.gradle/gradle.properties <<'EOF'
+          org.gradle.jvmargs=-Xmx4G -XX:MaxMetaspaceSize=1G -XX:ReservedCodeCacheSize=256m
+          kotlin.daemon.jvmargs=-Xmx2G
+          EOF
+
+      - name: Build
+        env:
+          MOONFIN_TEST_ID_SUFFIX: ${{ env.APP_ID_SUFFIX }}
+        run: |
+          flutter pub get
+          flutter build apk --flavor mobile --release
+          mv build/app/outputs/flutter-apk/app-mobile-release.apk "Moonfin_Android_v${APP_VERSION}-custom.apk"
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          name="custom-$TAG"
+          gh release delete "$name" -R "$GITHUB_REPOSITORY" --yes --cleanup-tag 2>/dev/null || true
+          {
+            echo "Official Moonfin [$TAG](https://github.com/$UPSTREAM_REPO/releases/tag/$TAG) with these changes from \`$PATCH_BRANCH\` (\`${PATCH_HEAD:0:12}\`):"
+            echo
+            echo '```'
+            cat /tmp/applied.txt
+            echo '```'
+          } > /tmp/notes.md
+          # The tag points at this workflow's own commit rather than the built
+          # code, so nothing from upstream has to be pushed to the fork.
+          gh release create "$name" "Moonfin_Android_v${APP_VERSION}-custom.apk" \
+            -R "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Moonfin $TAG (custom)" \
+            --notes-file /tmp/notes.md
