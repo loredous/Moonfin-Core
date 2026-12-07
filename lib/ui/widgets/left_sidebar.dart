@@ -43,6 +43,7 @@ import 'server_messages_dialog.dart';
 import 'server_messages_nav_slot.dart';
 import 'unread_badge.dart';
 import 'shuffle_overlay.dart';
+import 'top_right_clock.dart';
 import 'user_menu_dialog.dart';
 
 import 'package:playback_core/playback_core.dart';
@@ -969,8 +970,9 @@ class _LeftSidebarState extends State<LeftSidebar> with RouteAware {
     final seerrNavLabel = seerrPrefs.labelOrDefault(l10n.seerr);
     final clockBehavior = _prefs.get(UserPreferences.clockBehavior);
     final showClock =
-        clockBehavior == ClockBehavior.always ||
-        clockBehavior == ClockBehavior.inMenus;
+        !TopRightClock.isPinned(_prefs) &&
+        (clockBehavior == ClockBehavior.always ||
+            clockBehavior == ClockBehavior.inMenus);
     return Column(
       children: [
         Visibility(

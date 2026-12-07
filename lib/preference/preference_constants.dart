@@ -107,10 +107,19 @@ enum DolbyVisionProfile7DirectPlayBehavior {
   disabled,
 }
 
+/// Where the clock shows. [always] covers the menus and the video player's
+/// controls, [inMenus] only the menus.
 enum ClockBehavior {
   always,
   inMenus,
   never,
+}
+
+/// Where the menu clock sits. [navigation] keeps it in the top bar or sidebar,
+/// [topRight] pins it to the top right of the screen whatever the navigation.
+enum ClockPosition {
+  navigation,
+  topRight,
 }
 
 enum MaxVideoResolution {

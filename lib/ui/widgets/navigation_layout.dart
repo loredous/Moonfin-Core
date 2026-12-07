@@ -9,6 +9,7 @@ import '../../util/overlay_color_palette.dart';
 import 'bottom_nav/bottom_navbar.dart';
 import 'download_progress_bar.dart';
 import 'left_sidebar.dart';
+import 'top_right_clock.dart';
 import 'top_toolbar.dart';
 
 import 'dart:async';
@@ -533,6 +534,24 @@ class _NavigationLayoutState extends State<NavigationLayout>
                     left: 88,
                     child: _buildFloatingBackButton(),
                   ),
+                // The same insets as the top bar's clock, so switching the
+                // navigation doesn't move it.
+                Positioned(
+                  top: PlatformDetection.isTV ? 27 : 16,
+                  right: PlatformDetection.isTV ? 48 : 32,
+                  child: ListenableBuilder(
+                    listenable: NavigationLayout.trailerChromeListenable,
+                    builder: (context, child) => AnimatedOpacity(
+                      opacity: widget.showNavigationChrome &&
+                              !NavigationLayout.trailerHidesChrome
+                          ? 1.0
+                          : 0.0,
+                      duration: const Duration(milliseconds: 200),
+                      child: child,
+                    ),
+                    child: const TopRightClock(),
+                  ),
+                ),
               ],
             ),
           ),

@@ -72,6 +72,7 @@ class _GeneralScreenState extends State<_GeneralScreen> {
                 EnumPreferenceTile<ClockBehavior>(
                   preference: UserPreferences.clockBehavior,
                   title: l10n.clockDisplay,
+                  description: l10n.clockDisplayDescription,
                   icon: Icons.access_time,
                   labelOf: (v) => switch (v) {
                     ClockBehavior.always => l10n.always,
@@ -79,6 +80,19 @@ class _GeneralScreenState extends State<_GeneralScreen> {
                     ClockBehavior.never => l10n.never,
                   },
                 ),
+                // Only the sidebar on TV and desktop draws its clock somewhere
+                // other than the top right.
+                if (!PlatformDetection.useMobileUi)
+                  EnumPreferenceTile<ClockPosition>(
+                    preference: UserPreferences.clockPosition,
+                    title: l10n.clockPosition,
+                    description: l10n.clockPositionDescription,
+                    icon: Icons.north_east,
+                    labelOf: (v) => switch (v) {
+                      ClockPosition.navigation => l10n.clockPositionNavigation,
+                      ClockPosition.topRight => l10n.clockPositionTopRight,
+                    },
+                  ),
                 SwitchPreferenceTile(
                   preference: UserPreferences.use24HourClock,
                   title: l10n.settingsTwentyFourHourClock,

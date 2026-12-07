@@ -4386,6 +4386,26 @@
   "@clockDisplay": {
     "description": "Setting for clock display"
   },
+  "clockDisplayDescription": "Always also shows the clock on the video player's controls",
+  "@clockDisplayDescription": {
+    "description": "Description under the Clock Display setting, explaining that the Always option includes the video player"
+  },
+  "clockPosition": "Clock Position",
+  "@clockPosition": {
+    "description": "Setting for where the clock sits on menu screens"
+  },
+  "clockPositionDescription": "Where the clock sits on menu screens when you use the sidebar",
+  "@clockPositionDescription": {
+    "description": "Description under the Clock Position setting"
+  },
+  "clockPositionNavigation": "In the sidebar",
+  "@clockPositionNavigation": {
+    "description": "Clock Position option: the clock stays inside the sidebar navigation"
+  },
+  "clockPositionTopRight": "Top right of screen",
+  "@clockPositionTopRight": {
+    "description": "Clock Position option: the clock is pinned to the top right corner of the screen"
+  },
   "inMenus": "In Menus",
   "@inMenus": {
     "description": "Option: show in menus"

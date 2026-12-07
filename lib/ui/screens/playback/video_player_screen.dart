@@ -72,6 +72,7 @@ import '../../../platform/pip_service.dart';
 import '../../widgets/video_mini_player.dart';
 import '../../../preference/preference_constants.dart';
 import '../../../preference/user_preferences.dart';
+import '../../../util/clock_format.dart';
 import '../../../util/episode_playability.dart';
 import '../../../util/player_edge_drag.dart';
 import '../../../util/remote_subtitle_labels.dart';
@@ -5199,6 +5200,9 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
               ),
             const SizedBox(width: AppSpacing.spaceSm),
             Expanded(child: _buildTitleInfo()),
+            if (_prefs.get(UserPreferences.clockBehavior) ==
+                ClockBehavior.always)
+              _buildTopClock(),
             if (_canMinimize)
               IconButton(
                 onPressed: _minimizePlayer,
@@ -5230,6 +5234,27 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
       ),
     );
   }
+
+  /// Rides the seek bar's once-a-second tick, which only runs while the
+  /// controls are up, so the clock costs nothing while they're hidden.
+  Widget _buildTopClock() => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: AppSpacing.spaceSm),
+    child: ValueListenableBuilder<int>(
+      valueListenable: _clockTick,
+      builder: (_, _, _) => Text(
+        formatClockTime(
+          DateTime.now(),
+          use24Hour: _prefs.get(UserPreferences.use24HourClock),
+        ),
+        textDirection: TextDirection.ltr,
+        style: TextStyle(
+          color: Colors.white.withValues(alpha: 0.9),
+          fontSize: 20 * _osdButtonScale,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+    ),
+  );
 
   Widget _buildTitleInfo() {
     final item = _queue.currentItem;

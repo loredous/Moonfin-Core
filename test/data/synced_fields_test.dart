@@ -50,6 +50,7 @@ void main() {
     'cinemaModeEpisodesEnabled',
     'cinemaModeSkipEnabled',
     'clockBehavior',
+    'clockPosition',
     'collectionsRowShowEpisodes',
     'collectionsRowSortBy',
     'collectionsRowSortOrder',

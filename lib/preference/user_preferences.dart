@@ -660,6 +660,7 @@ class UserPreferences extends ChangeNotifier {
     'pref_use_24_hour_clock',
     'pref_date_format',
     'pref_clock_behavior',
+    'pref_clock_position',
     'pref_prefer_system_ime_keyboard',
     'pref_keyboard_style',
     'pref_audio_language',
@@ -2234,6 +2235,11 @@ class UserPreferences extends ChangeNotifier {
     key: 'pref_clock_behavior',
     defaultValue: ClockBehavior.always,
     values: ClockBehavior.values,
+  );
+  static final clockPosition = EnumPreference(
+    key: 'pref_clock_position',
+    defaultValue: ClockPosition.navigation,
+    values: ClockPosition.values,
   );
   static final enableMultiServerLibraries = Preference(
     key: 'enable_multi_server_libraries',
