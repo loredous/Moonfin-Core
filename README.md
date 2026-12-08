@@ -5,7 +5,7 @@ This branch only holds the CI for a personal build of [Moonfin](https://github.c
 | Branch | What it is |
 |---|---|
 | `fork-ci` (default) | This README and `.github/workflows/build-custom.yml` |
-| `custom` | My changes, as commits on top of upstream `main` |
+| `custom` | My changes, as commits on top of the latest official release tag |
 
 Every six hours the workflow checks for a new official release. When there is one, it cherry-picks the commits on `custom` that upstream `main` doesn't have onto the release tag, builds a signed Android APK and publishes it here as `custom-<version>`. If the commits don't apply, it opens an issue and stops.
 
@@ -13,12 +13,15 @@ Run it by hand from the Actions tab: leave the tag empty for the latest release,
 
 ## Keeping the patches current
 
+The workflow applies the patches to each new release by itself. When it opens an issue because they no longer apply, move them onto the new release by hand (here from 3.1.1 to 3.2.0):
+
 ```bash
-git fetch upstream
-git switch custom
-git rebase upstream/main      # fix any conflicts
-git push --force-with-lease origin custom
+git fetch upstream --tags
+git rebase --onto 3.2.0 3.1.1 custom   # fix any conflicts
+git push --force-with-lease fork custom
 ```
+
+Then run the workflow again from the Actions tab.
 
 ## Setup
 

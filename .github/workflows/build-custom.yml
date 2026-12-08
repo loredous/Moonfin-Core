@@ -39,7 +39,8 @@ concurrency:
 
 env:
   UPSTREAM_REPO: Moonfin-Client/Moonfin-Core
-  # Branch of this fork holding your changes as commits on top of upstream main.
+  # Branch of this fork holding your changes as commits on top of the latest
+  # release tag (which is always part of upstream main's history).
   PATCH_BRANCH: ${{ vars.PATCH_BRANCH || 'custom' }}
   # Appended to the Android application id, so the build installs next to the
   # official app instead of clashing with its signature. Set the repo variable
